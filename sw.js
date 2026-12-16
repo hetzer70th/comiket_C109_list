@@ -1,6 +1,6 @@
 // C109 巡回リスト オフライン用 Service Worker
 // 画像はリポジトリ直下に配置されている前提
-const CACHE = 'c109-v3';
+const CACHE = 'c109-v5';
 const CORE = [
   './',
   './index.html',
