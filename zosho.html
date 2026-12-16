@@ -147,6 +147,8 @@ main{padding:0 46px 60px 14px}
   font-size:11px;color:var(--ink-mute);letter-spacing:.02em;
 }
 .au{color:var(--blue);font-weight:700}
+a.au{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+a.au::after{content:'↗';font-size:9px;margin-left:1px}
 .gn{font-family:var(--mincho);letter-spacing:.04em}
 .ad{color:var(--pink);font-weight:800}
 mark{background:rgba(240,49,110,.22);color:inherit;padding:0 1px;border-radius:1px}
@@ -395,7 +397,13 @@ function render(){
       const bits = [];
       // 束ねている軸は見出しに出ているので、行では反対側を見せる
       const sub = axis === 'c' ? r.a : r.c;
-      if(sub) bits.push(`<span class="au">${hl(sub)}</span>`);
+      if(sub){
+        // 作者名は、その作者の X があればリンクにする（サークル順のとき）
+        const ax = axis === 'c' ? AUTHOR_X.get(r.a) : '';
+        bits.push(ax
+          ? `<a class="au" href="https://x.com/${encodeURIComponent(ax)}" target="_blank" rel="noopener" aria-label="${esc(r.a)}のX">${hl(sub)}</a>`
+          : `<span class="au">${hl(sub)}</span>`);
+      }
       if(r.g.length) bits.push(`<span class="gn">${esc(r.g.join('・'))}</span>`);
       const kk = r.k.filter(x => x !== '成人向け' && x !== '全年齢');
       if(kk.length) bits.push(`<span>${esc(kk.join('・'))}</span>`);
@@ -412,10 +420,15 @@ function render(){
 }
 
 /* ---------- サークルのX ---------- */
+/* 作者名 → X の ID（その作者の本に付いている ID。蔵書DBの名簿の紐付けから） */
+const AUTHOR_X = new Map();
+for(const r of DATA){ if(r.a && r.x && !AUTHOR_X.has(r.a)) AUTHOR_X.set(r.a, r.x); }
+
 function xLink(g){
-  if(axis !== 'c') return '';
-  const it = g.items.find(r => r.x);
-  if(!it) return '';
+  // サークル順ならサークルの X、作者順なら作者の X
+  const x = axis === 'c' ? (g.items.find(r => r.x) || {}).x : AUTHOR_X.get(g.name);
+  if(!x) return '';
+  const it = { x };
   return `<a class="gx" href="https://x.com/${encodeURIComponent(it.x)}" target="_blank" rel="noopener" aria-label="${esc(g.name)}のX">X</a>`;
 }
 
