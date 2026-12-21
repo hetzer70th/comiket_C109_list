@@ -1299,6 +1299,8 @@ document.addEventListener('visibilitychange', function(){
 });
 
 window.addEventListener('error', function(ev){
+  // 拡張機能やアプリ内ブラウザ由来の別オリジンのエラー（行番号なしの "Script error."）は無視
+  if(!ev.lineno && /^Script error\.?$/i.test(ev.message || '')) return;
   var e = document.getElementById('err');
   e.style.display = 'block';
   e.textContent = 'エラー：' + ev.message + ' @' + (ev.lineno || '?');
