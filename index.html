@@ -84,6 +84,7 @@ main{padding:10px 10px 96px}
 .nm{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nm.none{color:var(--dim);font-weight:400}
 .sub{font-size:11.5px;color:var(--mute);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.prtag{text-decoration:underline dotted;cursor:pointer}
 .t{font-variant-numeric:tabular-nums;font-weight:700}
 .t.e{color:var(--zettai)} .t.m{color:var(--dekireba)} .t.l{color:var(--mute)}
 .st{
@@ -335,10 +336,11 @@ function load(){
       r.names = r.names || [];       // 入力済みの委託者名の候補
       r.order = r.order || {};       // ▲▼で動かした巡回順
       r.pics  = r.pics  || {};       // 端末で追加した画像 {id:[key,...]}
+      r.pri   = r.pri   || {};       // 端末で変えた優先度 {id:'絶対'}
       return r;
     }
   }catch(e){}
-  return {status:{}, memo:{}, added:[], consign:{}, names:[], order:{}, pics:{}};
+  return {status:{}, memo:{}, added:[], consign:{}, names:[], order:{}, pics:{}, pri:{}};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -384,7 +386,11 @@ function addedAsRows(){
     added: true,
   }));
 }
-function allRows(){ return DATA.concat(addedAsRows()); }
+function allRows(){
+  // 端末で優先度を変えた行は、その値で上書きして扱う（prNotion に元の値を残す）
+  return DATA.map(r => db.pri[r.id] ? Object.assign({}, r, {pr: db.pri[r.id], prNotion: r.pr}) : r)
+             .concat(addedAsRows());
+}
 
 /* ---------- 巡回順 ----------
    優先順位： ①端末で▲▼した値  ②Notionの「巡回順」列  ③ホール内・優先度順の自動計算
@@ -744,14 +750,16 @@ function openSheet(id){
     <div class="sh">
       <div class="chip">${esc(cur.p)}</div>
       <div class="body"><div class="nm">${cur.added?'<span class="badge">追加</span>':''}${esc(cur.n||'（名称未取得）')}</div>
-      <div class="sub"><span>${esc(cur.h)}</span>${cur.added?'':`<span>${esc(cur.pr)}</span>`}
+      <div class="sub"><span>${esc(cur.h)}</span>${cur.added?'':`<span class="prtag" id="prTag">${esc(cur.pr)}${cur.prNotion?'（変更）':''} ▾</span>`}
       ${cur.sell?`<span class="t ${timeClass(cur.sell)}">過去の完売 ～${esc(cur.sell)}</span>`:''}</div></div>
     </div>
-    ${cur.added ? `
+    <div id="priBox" style="${cur.added?'':'display:none'}">
     <label class="f">優先度</label>
     <div class="grid" style="margin-top:6px" id="priGrid">
       ${PRIS.map(p=>`<button class="btn b3 ${p===cur.pr?'sel':''}" data-pri="${p}">${p}</button>`).join('')}
-    </div>` : ''}
+    </div>
+    ${cur.prNotion ? `<div class="hint">Notionでは「${esc(cur.prNotion)}」。同じ値を選ぶと元に戻ります。</div>` : ''}
+    </div>
     ${imgsOf(cur).length ? `<div class="oshi">${imgsOf(cur).map((f,i)=>
       `<div class="oshiwrap" data-i="${i}"><img alt="お品書き" loading="lazy"><canvas></canvas></div>`
     ).join('')}</div>` : ''}
@@ -790,11 +798,23 @@ function openSheet(id){
     b.addEventListener('click', () => {
       db.status[cur.id] = +b.dataset.s; save(); closeSheet(); render();
     }));
+  const pt = document.getElementById('prTag');
+  if(pt) pt.addEventListener('click', () => {
+    const bx = document.getElementById('priBox');
+    bx.style.display = bx.style.display === 'none' ? '' : 'none';
+  });
   const pg = document.getElementById('priGrid');
   if(pg) pg.querySelectorAll('[data-pri]').forEach(b =>
     b.addEventListener('click', () => {
-      const idx = +cur.id.split('-')[1];
-      db.added[idx].pr = b.dataset.pri; save(); openSheet(id);
+      if(cur.added){
+        const idx = +cur.id.split('-')[1];
+        db.added[idx].pr = b.dataset.pri;
+      }else{
+        const orig = cur.prNotion || cur.pr;
+        if(b.dataset.pri === orig) delete db.pri[cur.id];
+        else db.pri[cur.id] = b.dataset.pri;
+      }
+      save(); openSheet(id); document.getElementById('priBox').style.display = ''; render();
     }));
   document.getElementById('mm').addEventListener('input', e => {
     const v = e.target.value.trim();
@@ -1240,10 +1260,16 @@ function exportText(){
   t += `\n\n===== 5. 時間切れ（撤収一括カット）（${cut.length}件）=====\n`;
   t += cut.length ? cut.map(r => `${r.d}\t${r.p}\t${r.n}\t${r.id}`).join('\n') : '（なし）';
 
+  // 6. 端末で変えた優先度（Notion の「優先度」を直す用）
+  const prc = DATA.filter(r => db.pri[r.id]);
+  t += `\n\n===== 6. 優先度の変更（${prc.length}件）=====\n`;
+  t += prc.length ? prc.map(r => `${r.d}\t${r.p}\t${r.n}\t${r.pr}→${db.pri[r.id]}\t${r.id}`).join('\n') : '（なし）';
+
   t += `\n\n（1の列：日程／配置／サークル名／状況／メモ）\n`;
   t += `（2の列：日程／配置／サークル名／ホール／優先度／状況／開催回／メモ）\n`;
   t += `（3の列：日程／配置／サークル名／状況）\n`;
   t += `（5の列：日程／配置／サークル名／Notion の行ID）\n`;
+  t += `（6の列：日程／配置／サークル名／Notionの優先度→端末の優先度／Notion の行ID）\n`;
 
   const sh = document.getElementById('sheet');
   sh.innerHTML = `<div class="sh"><div class="body"><div class="nm">書き出し</div>
