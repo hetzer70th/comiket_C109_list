@@ -1,6 +1,6 @@
 // C109 巡回リスト オフライン用 Service Worker
 // 画像はリポジトリ直下に配置されている前提
-const CACHE = 'c109-v9';
+const CACHE = 'c109-v10';
 const CORE = [
   './',
   './index.html',
@@ -133,7 +133,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(
-    fetch(e.request)
+    // ページ本体などは端末側の一時保存を使わず、毎回サーバーに最新か確認する
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         if (res && res.ok) {
           const copy = res.clone();
