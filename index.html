@@ -85,6 +85,15 @@ main{padding:10px 10px 96px}
 .nm.none{color:var(--dim);font-weight:400}
 .sub{font-size:11.5px;color:var(--mute);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
 .prtag{text-decoration:underline dotted;cursor:pointer}
+.sub .buy{color:var(--ok);font-weight:800}
+.buyrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.buyrow .buyname{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.buyrow b{min-width:26px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.buyrow button{width:46px;height:40px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--ink);font-size:19px;font-weight:800;cursor:pointer;padding:0;touch-action:manipulation}
+.buychips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.buychips button{padding:9px 13px;border-radius:20px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--mute);font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
 .t{font-variant-numeric:tabular-nums;font-weight:700}
 .t.e{color:var(--zettai)} .t.m{color:var(--dekireba)} .t.l{color:var(--mute)}
 .st{
@@ -337,15 +346,55 @@ function load(){
       r.names = r.names || [];       // 入力済みの委託者名の候補
       r.order = r.order || {};       // ▲▼で動かした巡回順
       r.pics  = r.pics  || {};       // 端末で追加した画像 {id:[key,...]}
+      r.buy   = r.buy   || {};       // 買うもの {id:[{n:'新刊',q:1},...]}
       r.pri   = r.pri   || {};       // 端末で変えた優先度 {id:'絶対'}
       return r;
     }
   }catch(e){}
-  return {status:{}, memo:{}, added:[], consign:{}, names:[], order:{}, pics:{}, pri:{}};
+  return {status:{}, memo:{}, added:[], consign:{}, names:[], order:{}, pics:{}, pri:{}, buy:{}};
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(db)); }
   catch(e){ alert('保存に失敗しました。空き容量を確認してください。'); }
+}
+
+/* ---------- 買うもの ----------
+   よく使う種類はボタンで、それ以外は「＋ ほか」で名前を入れる */
+const BUY_KINDS = ['新刊', 'セット', '既刊', 'グッズ'];
+function buyText(id){
+  return (db.buy[id] || []).map(x => `${x.n}×${x.q}`).join('・');
+}
+function buyAdd(id, name){
+  const list = db.buy[id] = db.buy[id] || [];
+  const hit = list.find(x => x.n === name);
+  if(hit) hit.q = Math.min(99, hit.q + 1); else list.push({n:name, q:1});
+  save();
+}
+function buyStep(id, i, d){
+  const list = db.buy[id];
+  if(!list || !list[i]) return;
+  list[i].q = Math.min(99, list[i].q + d);
+  if(list[i].q < 1) list.splice(i, 1);
+  if(!list.length) delete db.buy[id];
+  save();
+}
+/* シートの「買うもの」欄だけを描き直す（お品書きの読み込み直しを避ける） */
+function paintBuy(id){
+  const box = document.getElementById('buyBox');
+  if(!box) return;
+  const list = db.buy[id] || [];
+  const rest = BUY_KINDS.filter(k => !list.some(x => x.n === k));
+  box.innerHTML = list.map((x,i) => `<div class="buyrow"><span class="buyname">${esc(x.n)}</span>
+      <button data-bm="${i}" aria-label="減らす">−</button><b>${x.q}</b><button data-bp="${i}" aria-label="増やす">＋</button></div>`).join('')
+    + `<div class="buychips">${rest.map(k => `<button data-bk="${k}">${k}</button>`).join('')}<button id="buyOther">＋ ほか</button></div>`;
+  box.querySelectorAll('[data-bk]').forEach(b => b.addEventListener('click', () => { buyAdd(id, b.dataset.bk); paintBuy(id); }));
+  box.querySelectorAll('[data-bm]').forEach(b => b.addEventListener('click', () => { buyStep(id, +b.dataset.bm, -1); paintBuy(id); }));
+  box.querySelectorAll('[data-bp]').forEach(b => b.addEventListener('click', () => { buyStep(id, +b.dataset.bp, 1); paintBuy(id); }));
+  document.getElementById('buyOther').addEventListener('click', () => {
+    const v = (prompt('買うものの名前（例：タペストリー）') || '').trim();
+    if(!v) return;
+    buyAdd(id, v); paintBuy(id);
+  });
 }
 
 /* ---------- rendering ---------- */
@@ -375,6 +424,8 @@ function reindexAdded(removedIdx){
   db.memo = shift(db.memo);
   db.consign = shift(db.consign);
   if(db.order) db.order = shift(db.order);
+  if(db.pics) db.pics = shift(db.pics);
+  if(db.buy) db.buy = shift(db.buy);
 }
 function addedAsRows(){
   return db.added.map((a,i) => ({
@@ -637,6 +688,8 @@ function render(){
     // 済・完売・スキップ済の行は急かさない
     const ug = (s === 0) ? urgency(r, live) : { u:0, label:'' };
     const sub = [];
+    const bt = buyText(r.id);
+    if(bt) sub.push(`<span class="buy">買 ${esc(bt)}</span>`);
     if(r.sell) sub.push(`<span class="t ${tc}">～${esc(r.sell)}</span>`);
     if(ug.label) sub.push(`<span class="rem u${ug.u}">${esc(ug.label)}</span>`);
     sub.push(`<span>${esc(r.pr)}</span>`);
@@ -766,6 +819,9 @@ function openSheet(id){
     ).join('')}</div>` : ''}
     <button class="btn wide b3" id="addPic" style="margin-top:10px">＋ お品書きを写真から追加</button>
     <input type="file" id="picFile" accept="image/*" style="display:none">
+    <label class="f" style="margin-top:14px">買うもの</label>
+    <div id="buyBox"></div>
+    ${cur.buy ? `<div class="hint">Notionの購入内容：${esc(cur.buy)}</div>` : ''}
     <label class="f" style="margin-top:14px">状況</label>
     <div class="grid" style="margin-top:6px">
       ${ST.map((t,i)=> i === TIMED_OUT ? '' :
@@ -799,6 +855,7 @@ function openSheet(id){
     b.addEventListener('click', () => {
       db.status[cur.id] = +b.dataset.s; save(); closeSheet(); render();
     }));
+  paintBuy(id);
   const pt = document.getElementById('prTag');
   if(pt) pt.addEventListener('click', () => {
     const bx = document.getElementById('priBox');
@@ -1278,11 +1335,17 @@ function exportText(){
   t += `\n\n===== 6. 優先度の変更（${prc.length}件）=====\n`;
   t += prc.length ? prc.map(r => `${r.d}\t${r.p}\t${r.n}\t${r.pr}→${db.pri[r.id]}\t${r.id}`).join('\n') : '（なし）';
 
+  // 7. 買うもの
+  const buys = allRows().filter(r => db.buy[r.id]);
+  t += `\n\n===== 7. 買うもの（${buys.length}件）=====\n`;
+  t += buys.length ? buys.map(r => `${r.d}\t${r.p}\t${r.n}\t${buyText(r.id)}\t${ST[db.status[r.id]||0]}`).join('\n') : '（なし）';
+
   t += `\n\n（1の列：日程／配置／サークル名／状況／メモ）\n`;
   t += `（2の列：日程／配置／サークル名／ホール／優先度／状況／開催回／メモ）\n`;
   t += `（3の列：日程／配置／サークル名／状況）\n`;
   t += `（5の列：日程／配置／サークル名／Notion の行ID）\n`;
   t += `（6の列：日程／配置／サークル名／Notionの優先度→端末の優先度／Notion の行ID）\n`;
+  t += `（7の列：日程／配置／サークル名／買うもの／状況）\n`;
 
   const sh = document.getElementById('sheet');
   sh.innerHTML = `<div class="sh"><div class="body"><div class="nm">書き出し</div>
