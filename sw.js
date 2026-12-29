@@ -1,6 +1,6 @@
 // C109 巡回リスト オフライン用 Service Worker
 // 画像はリポジトリ直下に配置されている前提
-const CACHE = 'c109-v16';
+const CACHE = 'c109-v17';
 const CORE = [
   './',
   './index.html',
@@ -87,8 +87,10 @@ const IMGS = [
   './Day2_a29ab_3.jpg',
   './Day2_a29ab_4.jpg',
   './Day2_a39ab.jpg',
+  './Day2_a41ab.jpg',
   './Day2_a43ab.jpg',
   './Day2_a45ab.jpg',
+  './Day2_a45ab_2.jpg',
   './Day2_a48b.jpg',
   './Day2_a49ab.jpg',
   './Day2_a49ab_2.jpg',
@@ -144,7 +146,9 @@ const IMGS = [
   './Day2_イ21ab.jpg',
   './Day2_ウ46a.jpg',
   './Day3_A09ab.jpg',
+  './Day3_A09ab_2.jpg',
   './Day3_A13ab.jpg',
+  './Day3_A13ab_2.jpg',
   './Day3_A21ab.jpg',
   './Day3_A21ab_2.jpg',
   './Day3_A22ab.jpg',
@@ -153,6 +157,7 @@ const IMGS = [
   './Day3_A27ab_3.jpg',
   './Day3_A27ab_4.jpg',
   './Day3_A32a.jpg',
+  './Day3_A34b.jpg',
   './Day3_A36ab.jpg',
   './Day3_A36ab_2.jpg',
   './Day3_A36ab_3.jpg',
@@ -204,6 +209,7 @@ const IMGS = [
   './Day3_し13ab_2.jpg',
   './Day3_し13ab_3.jpg',
   './Day3_し13ab_4.jpg',
+  './Day3_す13ab.jpg',
   './Day3_せ02a.jpg',
   './Day3_せ07ab.jpg',
   './Day3_そ14ab.jpg',
@@ -294,10 +300,12 @@ const IMGS = [
   './Day3_ケ01ab.jpg',
   './Day3_ケ29a.jpg',
   './Day3_コ46ab.jpg',
+  './Day3_サ01a.jpg',
   './Day3_サ16b.jpg',
   './Day3_ス01a.jpg',
   './Day3_ス32b.jpg',
   './Day3_ス36ab.jpg',
+  './Day3_チ28ab.jpg',
   './Day3_ツ01ab.jpg',
   './Day3_テ01ab.jpg',
   './Day3_テ06ab.jpg',
